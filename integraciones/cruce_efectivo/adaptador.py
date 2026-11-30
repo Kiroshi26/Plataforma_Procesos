@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Adaptador para integrar el motor de Cruce de Efectivo a la plataforma central."""
 
+import inspect
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -14,21 +15,41 @@ PERIODOS_DISPONIBLES = [
     "09_SEP", "10_OCT", "11_NOV", "12_DIC",
 ]
 
+NEGOCIOS_DISPONIBLES = [
+    "Actual",
+    "FCP",
+    "FIC",
+    "ME",
+    "Portafolios",
+    "Todos",
+]
+
 
 class AdaptadorCruceEfectivo(ContratoProyecto):
-    """Conecta Plataforma_Procesos con el motor de Cruce de Efectivo."""
+    """Conecta Plataforma_Procesos con el motor de Cruce de Efectivo con compatibilidad hacia atrás."""
 
     def __init__(self, ruta_proyecto: str) -> None:
         self.ruta_base = Path(ruta_proyecto)
 
     @property
     def ruta_proyecto(self) -> Path:
-        """Resuelve la ruta efectiva del proyecto, manejando anidaciones de repositorio."""
-        if (self.ruta_base / "procesos").exists():
-            return self.ruta_base
-        subcarpeta = self.ruta_base / "Cruce_Efectivo-main"
-        if (subcarpeta / "procesos").exists():
-            return subcarpeta
+        """
+        Resuelve la ruta efectiva del proyecto, manejando anidaciones de repositorio,
+        diferencias de nombrado ('Cruce_Efectivo' vs 'Cruce_Efectivo-main') y versiones anteriores.
+        """
+        candidatos = [
+            self.ruta_base,
+            self.ruta_base / "Cruce_Efectivo-main",
+            self.ruta_base.parent / "Cruce_Efectivo-main" / "Cruce_Efectivo-main",
+            self.ruta_base.parent / "Cruce_Efectivo-main",
+            self.ruta_base.parent / "Cruce_Efectivo",
+            self.ruta_base.parent / (self.ruta_base.name + "-main"),
+        ]
+
+        for cand in candidatos:
+            if (cand / "procesos" / "proceso_principal.py").exists() or (cand / "app.py").exists():
+                return cand
+
         return self.ruta_base
 
     def obtener_metadatos(self) -> Dict[str, Any]:
@@ -44,22 +65,13 @@ class AdaptadorCruceEfectivo(ContratoProyecto):
 
     def obtener_campos_configuracion(self) -> List[Dict[str, Any]]:
         return [
-            
             {
                 "id": "negocio",
                 "etiqueta": "Negocio",
                 "tipo": "opcion",
-                "opciones": [
-                "Actual",
-                "FCP",
-                "FIC",
-                "ME",
-                "Portafolios",
-                "Todos",
-                ],
+                "opciones": NEGOCIOS_DISPONIBLES,
                 "requerido": True,
             },
-            
             {
                 "id": "criterio",
                 "etiqueta": "Criterio de Búsqueda",
@@ -129,21 +141,23 @@ class AdaptadorCruceEfectivo(ContratoProyecto):
 
     def validar_parametros(self, parametros: Dict[str, Any]) -> List[str]:
         errores = []
-        modo_masivo = bool(parametros.get("modo_masivo", False))
+        # Soporte para modo_masivo (booleano) y modo ("MASIVO" / "INDIVIDUAL")
+        modo_masivo = bool(parametros.get("modo_masivo", False)) or str(parametros.get("modo", "")).upper() == "MASIVO"
         criterio = str(parametros.get("criterio", "")).strip()
         anio_texto = str(parametros.get("anio", "")).strip()
-        periodo = str(parametros.get("periodo", "")).strip()
+        periodo = str(parametros.get("periodo", "")).strip() or str(parametros.get("mes", "")).strip()
         archivo_ctasbanc = str(parametros.get("archivo_ctasbanc", "")).strip()
 
         if not modo_masivo and not criterio:
             errores.append("Debe ingresar un Criterio de búsqueda (o activar el Modo Masivo).")
 
-        try:
-            anio = int(anio_texto)
-            if anio < 2000 or anio > 2100:
-                errores.append("El año debe ser un valor válido entre 2000 y 2100.")
-        except (ValueError, TypeError):
-            errores.append("El año debe ser numérico (ej. 2026).")
+        if anio_texto:
+            try:
+                anio = int(anio_texto)
+                if anio < 2000 or anio > 2100:
+                    errores.append("El año debe ser un valor válido entre 2000 y 2100.")
+            except (ValueError, TypeError):
+                errores.append("El año debe ser numérico (ej. 2026).")
 
         if not periodo:
             errores.append("Seleccione un Periodo / Mes.")
@@ -160,219 +174,105 @@ class AdaptadorCruceEfectivo(ContratoProyecto):
         parametros: Dict[str, Any],
         reportar_evento,
     ) -> Dict[str, Any]:
-
         ruta_str = str(self.ruta_proyecto.resolve())
-
         if ruta_str not in sys.path:
             sys.path.insert(0, ruta_str)
 
-        criterio = str(
-            parametros.get(
-                "criterio",
-                ""
-            )
-        ).strip()
+        # Normalización retrocompatible de parámetros
+        criterio = str(parametros.get("criterio", "")).strip()
+        anio = str(parametros.get("anio", "2026")).strip()
+        periodo = str(parametros.get("periodo", "")).strip() or str(parametros.get("mes", "01_ENE")).strip()
+        archivo_ctasbanc = str(parametros.get("archivo_ctasbanc", "")).strip() or None
+        carpeta_salida = str(parametros.get("carpeta_salida", "")).strip() or None
+        modo_masivo = bool(parametros.get("modo_masivo", False)) or str(parametros.get("modo", "")).upper() == "MASIVO"
+        negocio = str(parametros.get("negocio", "Actual")).strip()
 
-        anio = str(
-            parametros.get(
-                "anio",
-                "2026"
-             )
-        ).strip()
-
-        periodo = str(
-            parametros.get(
-                "periodo",
-                "01_ENE"
-            )
-        ).strip()
-
-        archivo_ctasbanc = (
-            str(
-                parametros.get(
-                    "archivo_ctasbanc",
-                    ""
-                )
-            ).strip()
-             or None
-        )
-
-        carpeta_salida = (
-            str(
-                parametros.get(
-                    "carpeta_salida",
-                    ""
-                )
-            ).strip()
-             or None
-        )
-
-        modo_masivo = bool(
-            parametros.get(
-                "modo_masivo",
-                False
-            )
-        )
-
-        negocio = str(
-            parametros.get(
-                "negocio",
-                "Actual"
-            )
-        ).strip()
-
-        negocios_disponibles = [
-            "Actual",
-            "FCP",
-            "FIC",
-            "ME",
-            "Portafolios",
-        ]
+        negocios_base = ["Actual", "FCP", "FIC", "ME", "Portafolios"]
+        negocios_a_procesar = negocios_base if negocio == "Todos" else [negocio]
 
         try:
-
-            reportar_evento(
-                "INICIO",
-                "Inicializando motor de Cruce de Efectivo...",
-                5,
-            )
+            reportar_evento("INICIO", "Inicializando motor de Cruce de Efectivo...", 5)
+            archivos_generados = []
 
             if modo_masivo:
-
                 from procesos.proceso_masivo import ejecutar_masivo
 
-                reportar_evento(
-                    "BUSQUEDA",
-                    f"Iniciando escaneo masivo para el periodo {periodo}...",
-                    10,
-                )
+                reportar_evento("BUSQUEDA", f"Iniciando escaneo masivo para el periodo {periodo}...", 10)
+                sig_masivo = inspect.signature(ejecutar_masivo)
 
-                archivos_generados = []
+                for idx, neg in enumerate(negocios_a_procesar, start=1):
+                    pct = int(10 + (idx / len(negocios_a_procesar)) * 80)
+                    reportar_evento("PROCESO", f"Procesando negocio {neg} ({idx}/{len(negocios_a_procesar)})...", pct)
 
-                negocios_a_procesar = (
-                    negocios_disponibles
-                    if negocio == "Todos"
-                    else [negocio]
-                )
+                    kwargs = {
+                        "anio": anio,
+                        "periodo": periodo,
+                        "archivo_ctasbanc": archivo_ctasbanc,
+                        "reportar_evento": reportar_evento,
+                    }
+                    if "negocio" in sig_masivo.parameters:
+                        kwargs["negocio"] = neg
+                    if "carpeta_salida" in sig_masivo.parameters:
+                        kwargs["carpeta_salida"] = carpeta_salida
 
-                for negocio_actual in negocios_a_procesar:
-
-                    reportar_evento(
-                        "PROCESO",
-                        f"Procesando negocio {negocio_actual}",
-                        15,
-                    )
-
-                    archivos = ejecutar_masivo(
-                        anio=anio,
-                        periodo=periodo,
-                        archivo_ctasbanc=archivo_ctasbanc,
-                        reportar_evento=reportar_evento,
-                        negocio=negocio_actual,
-                    )
-
+                    archivos = ejecutar_masivo(**kwargs)
                     if archivos:
-                        archivos_generados.extend(
-                            [str(a) for a in archivos]
-                        )
+                        if isinstance(archivos, list):
+                            archivos_generados.extend([str(a) for a in archivos])
+                        else:
+                            archivos_generados.append(str(archivos))
 
-                mensaje = (
-                    f"Proceso masivo finalizado. "
-                    f"Generados {len(archivos_generados)} archivos."
-                )
+                mensaje = f"Proceso masivo finalizado. Generados {len(archivos_generados)} archivos."
 
             else:
+                from procesos.proceso_principal import ejecutar as ejecutar_cruce
+                sig_cruce = inspect.signature(ejecutar_cruce)
 
-                from procesos.proceso_principal import (
-                    ejecutar as ejecutar_cruce
-                )
+                for idx, neg in enumerate(negocios_a_procesar, start=1):
+                    pct = int(15 + (idx / len(negocios_a_procesar)) * 75)
+                    reportar_evento("PROCESO", f"Procesando negocio {neg} para criterio '{criterio}'...", pct)
 
-                archivos_generados = []
+                    kwargs = {
+                        "criterio": criterio,
+                        "anio": anio,
+                        "periodo": periodo,
+                        "archivo_ctasbanc": archivo_ctasbanc,
+                        "reportar_evento": reportar_evento,
+                    }
+                    if "negocio" in sig_cruce.parameters:
+                        kwargs["negocio"] = neg
+                    if "carpeta_salida" in sig_cruce.parameters:
+                        kwargs["carpeta_salida"] = carpeta_salida
 
-                negocios_a_procesar = (
-                    negocios_disponibles
-                    if negocio == "Todos"
-                    else [negocio]
-                )
-
-                for negocio_actual in negocios_a_procesar:
-
-                    reportar_evento(
-                        "PROCESO",
-                        f"Procesando negocio {negocio_actual}",
-                        15,
-                    )
-
-                    archivo = ejecutar_cruce(
-                        criterio=criterio,
-                        anio=anio,
-                        periodo=periodo,
-                        archivo_ctasbanc=archivo_ctasbanc,
-                        reportar_evento=reportar_evento,
-                        negocio=negocio_actual,
-                    )
-
+                    archivo = ejecutar_cruce(**kwargs)
                     if archivo:
-                        archivos_generados.append(
-                            str(archivo)
-                        )
+                        archivos_generados.append(str(archivo))
 
-                mensaje = (
-                    f"Cruce de Efectivo generado "
-                    f"exitosamente para '{criterio}'."
-                )
+                mensaje = f"Cruce de Efectivo generado exitosamente para '{criterio}'."
 
             carpeta_final = ""
-
             if archivos_generados:
-                carpeta_final = str(
-                    Path(
-                         archivos_generados[0]
-                    ).parent
-                )
-
+                carpeta_final = str(Path(archivos_generados[0]).parent)
             elif carpeta_salida:
                 carpeta_final = carpeta_salida
 
             return ResultadoEjecucion(
                 exitoso=bool(archivos_generados),
-                estado=(
-                    "FINALIZADO"
-                    if archivos_generados
-                    else "SIN_RESULTADOS"
-                ),
+                estado="FINALIZADO" if archivos_generados else "SIN_RESULTADOS",
                 mensaje=mensaje,
                 archivos_generados=archivos_generados,
                 carpeta_salida=carpeta_final,
                 metricas={
-                    "criterio": (
-                        "MASIVO"
-                        if modo_masivo
-                        else criterio
-                    ),
+                    "criterio": "MASIVO" if modo_masivo else criterio,
                     "negocio": negocio,
                     "periodo": f"{anio} - {periodo}",
-                    "total_archivos": len(
-                        archivos_generados
-                    ),
-                    "archivo_principal": (
-                        Path(
-                            archivos_generados[0]
-                        ).name
-                        if archivos_generados
-                        else "Ninguno"
-                    ),
+                    "total_archivos": len(archivos_generados),
+                    "archivo_principal": Path(archivos_generados[0]).name if archivos_generados else "Ninguno",
                 },
             ).como_diccionario()
 
         except Exception as error:
-
-            reportar_evento(
-                "ERROR",
-                str(error),
-                100,
-            )
-
+            reportar_evento("ERROR", str(error), 100)
             return ResultadoEjecucion(
                 exitoso=False,
                 estado="ERROR",

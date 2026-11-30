@@ -25,19 +25,17 @@ from nucleo.gestor_preferencias import GestorPreferencias
 from nucleo.historial_ejecuciones import HistorialEjecuciones
 
 MESES = [
-    ("Enero", 1),
-    ("Febrero", 2),
-    ("Marzo", 3),
-    ("Abril", 4),
-    ("Mayo", 5),
-    ("Junio", 6),
-    ("Julio", 7),
-    ("Agosto", 8),
-    ("Septiembre", 9),
-    ("Octubre", 10),
-    ("Noviembre", 11),
+    ("Enero", 1), ("Febrero", 2), ("Marzo", 3), ("Abril", 4),
+    ("Mayo", 5), ("Junio", 6), ("Julio", 7), ("Agosto", 8),
+    ("Septiembre", 9), ("Octubre", 10), ("Noviembre", 11),
     ("Diciembre", 12),
- ]
+]
+
+MESES_CARPETA = [
+    "01_ENE", "02_FEB", "03_MAR", "04_ABR",
+    "05_MAY", "06_JUN", "07_JUL", "08_AGO",
+    "09_SEP", "10_OCT", "11_NOV", "12_DIC",
+]
 
 
 class VentanaPrincipal(ctk.CTk):
@@ -52,12 +50,11 @@ class VentanaPrincipal(ctk.CTk):
         self.en_ejecucion = False
         self.ultimo_resultado = None
         self.pagina_actual = "inicio"
+        self.pagina_monitoreo_cache = None
         self.historial = HistorialEjecuciones(
             self.preferencias.obtener("historial", r"C:\Proyectos\pruebas\Historial_AP")
         )
         self.ejecucion_historial_actual = None
-        
-        self.pagina_monitoreo_cache = None
 
         self.title("Bancolombia | Aplicativo de Procesos")
         geo = self.preferencias.obtener("geometria", "1280x800")
@@ -142,13 +139,7 @@ class VentanaPrincipal(ctk.CTk):
 
     def _mostrar_inicio(self):
         self._limpiar_panel()
-
-        dashboard = DashboardPage(
-        self.contenedor_paginas,
-        self.registro,
-        self._abrir_proyecto_desde_catalogo
-    )
-
+        dashboard = DashboardPage(self.contenedor_paginas, self.registro, self._abrir_proyecto_desde_catalogo)
         dashboard.pack(fill="both", expand=True)
 
     def _mostrar_procesos(self):
@@ -158,12 +149,7 @@ class VentanaPrincipal(ctk.CTk):
 
     def _mostrar_monitoreo(self):
         self._limpiar_panel()
-
-        pagina = PaginaMonitoreo(
-          self.contenedor_paginas,
-          self.historial
-    )
-
+        pagina = PaginaMonitoreo(self.contenedor_paginas, self.historial)
         pagina.pack(fill="both", expand=True)
 
     def _mostrar_configuracion(self):
@@ -206,20 +192,9 @@ class VentanaPrincipal(ctk.CTk):
             self._mostrar_inicio()
 
     def _abrir_proyecto_desde_catalogo(self, identificador):
+        self.pagina_actual = "procesos"
+        self.sidebar.seleccionar("procesos", notificar=False)
         self._seleccionar_proyecto(identificador)
-
-
-    def _construir_pie(self):
-        pie = ctk.CTkFrame(self, fg_color="transparent")
-        pie.pack(fill="x", padx=20, pady=(0, 12))
-        self.estado_global = ctk.CTkLabel(pie, text="Listo", text_color=COLORES["texto_secundario"], font=(FUENTE, 12))
-        self.estado_global.pack(side="left")
-        ctk.CTkLabel(pie, text="No se publican resultados corporativos desde esta fase.", text_color=COLORES["texto_secundario"], font=(FUENTE, 12)).pack(side="right")
-
-    def _limpiar_panel(self):
-         for elemento in self.contenedor_paginas.winfo_children():
-             elemento.destroy()
-         self.campos = {}
 
     def _seleccionar_proyecto(self, identificador):
         if self.en_ejecucion:
@@ -233,43 +208,46 @@ class VentanaPrincipal(ctk.CTk):
         self.scroll = ctk.CTkScrollableFrame(self.contenedor_paginas, fg_color="transparent")
         self.scroll.pack(fill="both", expand=True)
 
-        # 1. Vista Especializada para Comisiones
-        if identificador == "comisiones":
-            vista = VistaComisiones(
-                self.scroll,
-                self.proyecto_actual,
-                self._ejecutar_desde_vista,
-                self._escribir_consola,
-            )
-            vista.pack(fill="both", expand=True)
-            self._construir_consola_inferior(self.scroll)
-            return
+        try:
+            # 1. Vista Especializada para Comisiones
+            if identificador == "comisiones":
+                vista = VistaComisiones(
+                    self.scroll,
+                    self.proyecto_actual,
+                    self._ejecutar_desde_vista,
+                    self._escribir_consola,
+                )
+                vista.pack(fill="both", expand=True)
+                self._construir_consola_inferior(self.scroll)
+                return
 
-        # 2. Vista Especializada para Inversiones
-        if identificador == "inversiones":
-            vista = VistaInversiones(
-                self.scroll,
-                self.proyecto_actual,
-                self._ejecutar_desde_vista,
-                self._escribir_consola,
-            )
-            vista.pack(fill="both", expand=True)
-            self._construir_consola_inferior(self.scroll)
-            return
+            # 2. Vista Especializada para Inversiones
+            if identificador == "inversiones":
+                vista = VistaInversiones(
+                    self.scroll,
+                    self.proyecto_actual,
+                    self._ejecutar_desde_vista,
+                    self._escribir_consola,
+                )
+                vista.pack(fill="both", expand=True)
+                self._construir_consola_inferior(self.scroll)
+                return
 
-        # 3. Vista Especializada para Cruce de Efectivo
-        if identificador == "cruce_efectivo":
-            vista = VistaCruceEfectivo(
-                self.scroll,
-                self.proyecto_actual,
-                self._ejecutar_desde_vista,
-                self._escribir_consola,
-            )
-            vista.pack(fill="both", expand=True)
-            self._construir_consola_inferior(self.scroll)
-            return
+            # 3. Vista Especializada para Cruce de Efectivo
+            if identificador == "cruce_efectivo":
+                vista = VistaCruceEfectivo(
+                    self.scroll,
+                    self.proyecto_actual,
+                    self._ejecutar_desde_vista,
+                    self._escribir_consola,
+                )
+                vista.pack(fill="both", expand=True)
+                self._construir_consola_inferior(self.scroll)
+                return
+        except Exception as error:
+            self._escribir_consola(f"[AVISO] Usando vista base para {identificador}: {error}")
 
-        # 4. Fallback Dinámico Genérico para nuevos módulos
+        # 4. Fallback Dinámico Genérico para nuevos módulos o versiones anteriores
         self._construir_vista_generica(self.scroll)
 
     def _construir_consola_inferior(self, contenedor):
@@ -379,7 +357,7 @@ class VentanaPrincipal(ctk.CTk):
 
         cabecera = ctk.CTkFrame(contenedor, fg_color="transparent")
         cabecera.pack(fill="x", padx=30, pady=(26, 12))
-        ctk.CTkLabel(cabecera, text=metadatos["nombre"], text_color=COLORES["texto"], font=(FUENTE, 30, "bold")).pack(anchor="w")
+        ctk.CTkLabel(cabecera, text=metadatos["nombre"], text_color=COLORES["texto"], font=(FUENTE, 24, "bold")).pack(anchor="w")
         ctk.CTkLabel(cabecera, text=metadatos["descripcion"], text_color=COLORES["texto_secundario"], font=(FUENTE, 14)).pack(anchor="w", pady=(4, 0))
 
         color_disp = COLORES["verde"] if disponibilidad["disponible"] else COLORES["rojo"]
@@ -388,10 +366,7 @@ class VentanaPrincipal(ctk.CTk):
         formulario = ctk.CTkFrame(contenedor, fg_color=COLORES["panel"], corner_radius=12, border_width=1, border_color=COLORES["borde"])
         formulario.pack(fill="x", padx=30, pady=10)
 
-        formulario.pack(fill="x", padx=30, pady=10)
-        ctk.CTkLabel(formulario, text="Configuración del proceso", text_color=COLORES["texto"], font=(FUENTE, 16, "bold")).grid(row=0, column=0, columnspan=3, sticky="w", padx=16, pady=(14, 1))
-        ctk.CTkLabel(formulario, text="Define los parámetros necesarios antes de ejecutar.", text_color=COLORES["texto_secundario"], font=(FUENTE, 11)).grid(row=1, column=0, columnspan=3, sticky="w", padx=16, pady=(0, 7))
-        for fila, campo in enumerate(self.proyecto_actual.obtener_campos_configuracion(), start=2):
+        for fila, campo in enumerate(self.proyecto_actual.obtener_campos_configuracion()):
             self._crear_campo(formulario, fila, campo)
 
         acciones = ctk.CTkFrame(contenedor, fg_color="transparent")
@@ -421,14 +396,11 @@ class VentanaPrincipal(ctk.CTk):
         padre.grid_columnconfigure(1, weight=1)
         ctk.CTkLabel(padre, text=campo["etiqueta"], text_color=COLORES["texto"], font=(FUENTE, 13)).grid(row=fila, column=0, sticky="w", padx=(16, 16), pady=10)
 
-        tipo = campo["tipo"]
+        tipo = campo.get("tipo", "texto")
         variable = ctk.StringVar()
-        
-                # ----------------------------------
-        # NUEVO: LISTAS DESPLEGABLES
-        # ----------------------------------
 
-        if tipo == "opcion":
+        # Compatibilidad con tipos de opciones o listas
+        if tipo in ("opcion", "lista"):
             opciones = campo.get("opciones", [])
             if opciones:
                 variable.set(opciones[0])
@@ -436,6 +408,38 @@ class VentanaPrincipal(ctk.CTk):
                 padre,
                 variable=variable,
                 values=opciones,
+                fg_color=COLORES["panel"],
+                text_color=COLORES["texto"],
+                button_color=COLORES["primario"],
+                button_hover_color=COLORES["primario_hover"],
+            )
+            control.grid(row=fila, column=1, sticky="ew", padx=(0, 16), pady=10)
+            self.campos[campo["id"]] = {"variable": variable, "tipo": tipo}
+            return
+
+        # Compatibilidad con selector de mes
+        if tipo == "mes":
+            variable.set("Enero")
+            control = ctk.CTkOptionMenu(
+                padre,
+                variable=variable,
+                values=[nombre for nombre, _ in MESES],
+                fg_color=COLORES["panel"],
+                text_color=COLORES["texto"],
+                button_color=COLORES["primario"],
+                button_hover_color=COLORES["primario_hover"],
+            )
+            control.grid(row=fila, column=1, sticky="ew", padx=(0, 16), pady=10)
+            self.campos[campo["id"]] = {"variable": variable, "tipo": tipo}
+            return
+
+        # Compatibilidad con selector de mes formato carpeta (01_ENE, ...)
+        if tipo == "mes_carpeta":
+            variable.set(MESES_CARPETA[0])
+            control = ctk.CTkOptionMenu(
+                padre,
+                variable=variable,
+                values=MESES_CARPETA,
                 fg_color=COLORES["panel"],
                 text_color=COLORES["texto"],
                 button_color=COLORES["primario"],
@@ -491,7 +495,7 @@ class VentanaPrincipal(ctk.CTk):
         control = ctk.CTkEntry(padre, textvariable=variable, fg_color=COLORES["panel"], text_color=COLORES["texto"])
         control.grid(row=fila, column=1, sticky="ew", padx=(0, 16), pady=10)
         self.campos[campo["id"]] = {"variable": variable, "tipo": tipo}
-        
+
     def _seleccionar_carpeta(self, variable):
         ruta = filedialog.askdirectory(title="Seleccione una carpeta local")
         if ruta:
@@ -508,10 +512,16 @@ class VentanaPrincipal(ctk.CTk):
     def _ejecutar_generico(self):
         parametros = {}
         for identificador, campo in self.campos.items():
-            if campo["tipo"] == "booleano":
-                parametros[identificador] = campo["variable"].get() == "1"
+            tipo = campo["tipo"]
+            valor = campo["variable"].get()
+
+            if tipo == "booleano":
+                parametros[identificador] = valor == "1"
+            elif tipo == "mes":
+                dict_meses = dict(MESES)
+                parametros[identificador] = dict_meses.get(valor, valor)
             else:
-                parametros[identificador] = campo["variable"].get().strip()
+                parametros[identificador] = valor.strip()
 
         errores = self.proyecto_actual.validar_parametros(parametros)
         if errores:
@@ -530,29 +540,28 @@ class VentanaPrincipal(ctk.CTk):
         self.boton_ejecutar.configure(state="disabled")
         self._ejecutar_desde_vista(parametros, progreso_cb, fin_cb)
 
-
     def _cerrar(self):
         if self.en_ejecucion and self.preferencias.obtener("confirmar_cierre", True):
             if not messagebox.askyesno(
                 "Cerrar",
-                "Hay un proceso en ejecución. ¿Desea cerrar de todas formas?"
+                "Hay un proceso en ejecución. ¿Desea cerrar de todas formas?",
             ):
                 return
 
         try:
             cambios = {}
-
             if self.preferencias.obtener("recordar_ventana", True):
                 cambios["geometria"] = self.geometry()
                 cambios["estado_ventana"] = self.state()
-
             if self.preferencias.obtener("recordar_sidebar", True):
                 cambios["sidebar_colapsada"] = bool(self.sidebar.colapsada)
-
             if cambios:
-               self.preferencias.actualizar(cambios)
-
+                self.preferencias.actualizar(cambios)
         except Exception:
             pass
 
+        try:
+            self.destroy()
+        except Exception:
+            pass
         os._exit(0)

@@ -18,6 +18,14 @@ PERIODOS_DISPONIBLES = [
     "09_SEP", "10_OCT", "11_NOV", "12_DIC",
 ]
 
+NEGOCIOS_DISPONIBLES = [
+    "Actual",
+    "FCP",
+    "FIC",
+    "ME",
+    "Portafolios",
+    "Todos",
+]
 
 class VistaCruceEfectivo(ctk.CTkFrame):
     """Vista moderna especializada para el Cruce de Efectivo y lectura de extractos PDF."""
@@ -31,6 +39,7 @@ class VistaCruceEfectivo(ctk.CTkFrame):
         self.var_criterio = ctk.StringVar(value="FID")
         self.var_modo_masivo = ctk.BooleanVar(value=False)
         self.var_anio = ctk.StringVar(value=str(datetime.now().year))
+        self.var_negocio = ctk.StringVar(value="Actual")
         self.var_periodo = ctk.StringVar(value="01_ENE")
         self.var_archivo_ctasbanc = ctk.StringVar()
         self.var_carpeta_salida = ctk.StringVar(value=r"C:\Proyectos\pruebas\Salida_Cruce_Efectivo")
@@ -101,11 +110,33 @@ class VistaCruceEfectivo(ctk.CTkFrame):
             font=(FUENTE, 12),
             text_color=COLORES["texto"],
             fg_color=COLORES["primario"],
-            check_mark_color=COLORES["texto_boton"],
         ).pack(side="left", padx=(0, 20))
 
         fila_t = ctk.CTkFrame(card_busqueda.cuerpo, fg_color="transparent")
         fila_t.pack(fill="x", pady=(8, 4))
+        
+        ctk.CTkLabel(
+        fila_t,text="Negocio:",text_color=COLORES["texto"], font=(FUENTE, 13, "bold")).pack(
+        side="left",
+        padx=(0, 8)
+        )
+
+        self.menu_negocio = ctk.CTkOptionMenu(
+        fila_t,
+        variable=self.var_negocio,
+        values=NEGOCIOS_DISPONIBLES,
+        fg_color=COLORES["panel_suave"],
+        text_color=COLORES["texto"],
+        button_color=COLORES["primario"],
+        button_hover_color=COLORES["primario_hover"],
+        dropdown_text_color=COLORES["texto"],
+        width=140,
+        )
+
+        self.menu_negocio.pack(
+        side="left",
+        padx=(0, 20)
+        )
 
         ctk.CTkLabel(fila_t, text="Año:", text_color=COLORES["texto"], font=(FUENTE, 13, "bold")).pack(side="left", padx=(0, 8))
         self.entry_anio = ctk.CTkEntry(fila_t, textvariable=self.var_anio, width=90, fg_color=COLORES["panel_suave"], text_color=COLORES["texto"])
@@ -290,6 +321,7 @@ class VistaCruceEfectivo(ctk.CTkFrame):
 
     def recoger_parametros(self):
         return {
+            "negocio": self.var_negocio.get().strip(),
             "criterio": self.var_criterio.get().strip(),
             "modo_masivo": self.var_modo_masivo.get(),
             "anio": self.var_anio.get().strip(),
@@ -338,10 +370,11 @@ class VistaCruceEfectivo(ctk.CTkFrame):
         fila.pack(fill="x", pady=6)
 
         kpis = [
-            ("Criterio Ejecutado", metricas.get("criterio", "N/D")),
-            ("Periodo", metricas.get("periodo", "N/D")),
-            ("Archivos Generados", metricas.get("total_archivos", "0")),
-            ("Archivo Principal", metricas.get("archivo_principal", "N/D")),
+        ("Negocio", metricas.get("negocio", "N/D")),
+        ("Criterio Ejecutado", metricas.get("criterio", "N/D")),
+        ("Periodo", metricas.get("periodo", "N/D")),
+        ("Archivos Generados", metricas.get("total_archivos", "0")),
+        ("Archivo Principal", metricas.get("archivo_principal", "N/D")),
         ]
 
         for i, (tit, val) in enumerate(kpis):

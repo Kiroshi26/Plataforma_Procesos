@@ -44,9 +44,14 @@ class DashboardPage(ctk.CTkScrollableFrame):
             ("⏱", "Última ejecución", "Hoy, 11:51", "Comisiones 250115"),
         ]
         
-        for i, (titulo, valor, color) in enumerate(datos):
+        for i, d in enumerate(datos):
             metricas.grid_columnconfigure(i, weight=1)
-            self._tarjeta_metrica(metricas, *d).grid(row=0, column=i, sticky="nsew", padx=4)
+            self._tarjeta_metrica(metricas, *d).grid(
+            row=0,
+            column=i,
+            sticky="nsew",
+            padx=4
+        )
 
         # Procesos Disponibles
         seccion_proc = ctk.CTkFrame(self, fg_color="transparent")

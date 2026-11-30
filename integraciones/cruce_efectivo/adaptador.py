@@ -44,6 +44,22 @@ class AdaptadorCruceEfectivo(ContratoProyecto):
 
     def obtener_campos_configuracion(self) -> List[Dict[str, Any]]:
         return [
+            
+            {
+                "id": "negocio",
+                "etiqueta": "Negocio",
+                "tipo": "opcion",
+                "opciones": [
+                "Actual",
+                "FCP",
+                "FIC",
+                "ME",
+                "Portafolios",
+                "Todos",
+                ],
+                "requerido": True,
+            },
+            
             {
                 "id": "criterio",
                 "etiqueta": "Criterio de Búsqueda",
@@ -139,70 +155,224 @@ class AdaptadorCruceEfectivo(ContratoProyecto):
 
         return errores
 
-    def ejecutar(self, parametros: Dict[str, Any], reportar_evento) -> Dict[str, Any]:
+    def ejecutar(
+        self,
+        parametros: Dict[str, Any],
+        reportar_evento,
+    ) -> Dict[str, Any]:
+
         ruta_str = str(self.ruta_proyecto.resolve())
+
         if ruta_str not in sys.path:
             sys.path.insert(0, ruta_str)
 
-        criterio = str(parametros.get("criterio", "")).strip()
-        anio = str(parametros.get("anio", "2026")).strip()
-        periodo = str(parametros.get("periodo", "01_ENE")).strip()
-        archivo_ctasbanc = str(parametros.get("archivo_ctasbanc", "")).strip() or None
-        carpeta_salida = str(parametros.get("carpeta_salida", "")).strip() or None
-        modo_masivo = bool(parametros.get("modo_masivo", False))
+        criterio = str(
+            parametros.get(
+                "criterio",
+                ""
+            )
+        ).strip()
+
+        anio = str(
+            parametros.get(
+                "anio",
+                "2026"
+             )
+        ).strip()
+
+        periodo = str(
+            parametros.get(
+                "periodo",
+                "01_ENE"
+            )
+        ).strip()
+
+        archivo_ctasbanc = (
+            str(
+                parametros.get(
+                    "archivo_ctasbanc",
+                    ""
+                )
+            ).strip()
+             or None
+        )
+
+        carpeta_salida = (
+            str(
+                parametros.get(
+                    "carpeta_salida",
+                    ""
+                )
+            ).strip()
+             or None
+        )
+
+        modo_masivo = bool(
+            parametros.get(
+                "modo_masivo",
+                False
+            )
+        )
+
+        negocio = str(
+            parametros.get(
+                "negocio",
+                "Actual"
+            )
+        ).strip()
+
+        negocios_disponibles = [
+            "Actual",
+            "FCP",
+            "FIC",
+            "ME",
+            "Portafolios",
+        ]
 
         try:
-            reportar_evento("INICIO", "Inicializando motor de Cruce de Efectivo...", 5)
+
+            reportar_evento(
+                "INICIO",
+                "Inicializando motor de Cruce de Efectivo...",
+                5,
+            )
 
             if modo_masivo:
+
                 from procesos.proceso_masivo import ejecutar_masivo
 
-                reportar_evento("BUSQUEDA", f"Iniciando escaneo masivo para el periodo {periodo}...", 10)
-                archivos = ejecutar_masivo(
-                    anio=anio,
-                    periodo=periodo,
-                    archivo_ctasbanc=archivo_ctasbanc,
-                    reportar_evento=reportar_evento,
+                reportar_evento(
+                    "BUSQUEDA",
+                    f"Iniciando escaneo masivo para el periodo {periodo}...",
+                    10,
                 )
-                archivos_generados = [str(a) for a in (archivos or [])]
-                mensaje = f"Proceso masivo finalizado. Generados {len(archivos_generados)} archivos."
-            else:
-                from procesos.proceso_principal import ejecutar as ejecutar_cruce
 
-                reportar_evento("PROCESO", f"Ejecutando cruce para criterio '{criterio}' en {periodo}...", 15)
-                archivo = ejecutar_cruce(
-                    criterio=criterio,
-                    anio=anio,
-                    periodo=periodo,
-                    archivo_ctasbanc=archivo_ctasbanc,
-                    reportar_evento=reportar_evento,
-                    carpeta_salida=carpeta_salida,
+                archivos_generados = []
+
+                negocios_a_procesar = (
+                    negocios_disponibles
+                    if negocio == "Todos"
+                    else [negocio]
                 )
-                archivos_generados = [str(archivo)] if archivo else []
-                mensaje = f"Cruce de Efectivo generado exitosamente para '{criterio}'."
+
+                for negocio_actual in negocios_a_procesar:
+
+                    reportar_evento(
+                        "PROCESO",
+                        f"Procesando negocio {negocio_actual}",
+                        15,
+                    )
+
+                    archivos = ejecutar_masivo(
+                        anio=anio,
+                        periodo=periodo,
+                        archivo_ctasbanc=archivo_ctasbanc,
+                        reportar_evento=reportar_evento,
+                        negocio=negocio_actual,
+                    )
+
+                    if archivos:
+                        archivos_generados.extend(
+                            [str(a) for a in archivos]
+                        )
+
+                mensaje = (
+                    f"Proceso masivo finalizado. "
+                    f"Generados {len(archivos_generados)} archivos."
+                )
+
+            else:
+
+                from procesos.proceso_principal import (
+                    ejecutar as ejecutar_cruce
+                )
+
+                archivos_generados = []
+
+                negocios_a_procesar = (
+                    negocios_disponibles
+                    if negocio == "Todos"
+                    else [negocio]
+                )
+
+                for negocio_actual in negocios_a_procesar:
+
+                    reportar_evento(
+                        "PROCESO",
+                        f"Procesando negocio {negocio_actual}",
+                        15,
+                    )
+
+                    archivo = ejecutar_cruce(
+                        criterio=criterio,
+                        anio=anio,
+                        periodo=periodo,
+                        archivo_ctasbanc=archivo_ctasbanc,
+                        reportar_evento=reportar_evento,
+                        negocio=negocio_actual,
+                    )
+
+                    if archivo:
+                        archivos_generados.append(
+                            str(archivo)
+                        )
+
+                mensaje = (
+                    f"Cruce de Efectivo generado "
+                    f"exitosamente para '{criterio}'."
+                )
 
             carpeta_final = ""
+
             if archivos_generados:
-                carpeta_final = str(Path(archivos_generados[0]).parent)
+                carpeta_final = str(
+                    Path(
+                         archivos_generados[0]
+                    ).parent
+                )
+
             elif carpeta_salida:
                 carpeta_final = carpeta_salida
 
             return ResultadoEjecucion(
                 exitoso=bool(archivos_generados),
-                estado="FINALIZADO" if archivos_generados else "SIN_RESULTADOS",
+                estado=(
+                    "FINALIZADO"
+                    if archivos_generados
+                    else "SIN_RESULTADOS"
+                ),
                 mensaje=mensaje,
                 archivos_generados=archivos_generados,
                 carpeta_salida=carpeta_final,
                 metricas={
-                    "criterio": "MASIVO" if modo_masivo else criterio,
+                    "criterio": (
+                        "MASIVO"
+                        if modo_masivo
+                        else criterio
+                    ),
+                    "negocio": negocio,
                     "periodo": f"{anio} - {periodo}",
-                    "total_archivos": len(archivos_generados),
-                    "archivo_principal": Path(archivos_generados[0]).name if archivos_generados else "Ninguno",
+                    "total_archivos": len(
+                        archivos_generados
+                    ),
+                    "archivo_principal": (
+                        Path(
+                            archivos_generados[0]
+                        ).name
+                        if archivos_generados
+                        else "Ninguno"
+                    ),
                 },
             ).como_diccionario()
 
         except Exception as error:
-            reportar_evento("ERROR", str(error), 100)
+
+            reportar_evento(
+                "ERROR",
+                str(error),
+                100,
+            )
+
             return ResultadoEjecucion(
                 exitoso=False,
                 estado="ERROR",

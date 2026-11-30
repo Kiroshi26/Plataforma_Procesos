@@ -530,21 +530,29 @@ class VentanaPrincipal(ctk.CTk):
         self.boton_ejecutar.configure(state="disabled")
         self._ejecutar_desde_vista(parametros, progreso_cb, fin_cb)
 
+
     def _cerrar(self):
         if self.en_ejecucion and self.preferencias.obtener("confirmar_cierre", True):
-            if not messagebox.askyesno("Cerrar", "Hay un proceso en ejecución. ¿Desea cerrar de todas formas?"):
+            if not messagebox.askyesno(
+                "Cerrar",
+                "Hay un proceso en ejecución. ¿Desea cerrar de todas formas?"
+            ):
                 return
 
         try:
             cambios = {}
+
             if self.preferencias.obtener("recordar_ventana", True):
                 cambios["geometria"] = self.geometry()
                 cambios["estado_ventana"] = self.state()
+
             if self.preferencias.obtener("recordar_sidebar", True):
                 cambios["sidebar_colapsada"] = bool(self.sidebar.colapsada)
+
             if cambios:
-                self.preferencias.actualizar(cambios)
+               self.preferencias.actualizar(cambios)
+
         except Exception:
             pass
 
-        self.destroy()
+        os._exit(0)

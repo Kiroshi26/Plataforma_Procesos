@@ -252,7 +252,12 @@ class AdaptadorCruceEfectivo(ContratoProyecto):
 
             carpeta_final = ""
             if archivos_generados:
-                carpeta_final = str(Path(archivos_generados[0]).parent)
+                primer_archivo = Path(archivos_generados[0])
+                carpeta_final = (
+                    str(primer_archivo.parent.parent)
+                    if negocio == "Todos"
+                    else str(primer_archivo.parent)
+                )
             elif carpeta_salida:
                 carpeta_final = carpeta_salida
 

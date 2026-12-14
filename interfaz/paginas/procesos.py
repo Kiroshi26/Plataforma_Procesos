@@ -25,46 +25,15 @@ class PaginaProcesos(ctk.CTkScrollableFrame):
         
         procesos = self.registro.listar()
 
-        disponibles = 0
-
         estados = {}
 
-        if not hasattr(self.registro, "_cache_disponibilidad"):
-         self.registro._cache_disponibilidad = {}
-
         for meta in procesos:
+          estados[meta["id"]] = {
+          "disponible": True,
+          "mensaje": "Disponible"
+        }
 
-         identificador = meta["id"]
-
-        if identificador not in self.registro._cache_disponibilidad:
-
-         try:
-            self.registro._cache_disponibilidad[
-                identificador
-            ] = self.registro.obtener(
-                identificador
-            ).validar_disponibilidad()
-
-         except Exception as error:
-
-            self.registro._cache_disponibilidad[
-                identificador
-            ] = {
-                "disponible": False,
-                "mensaje": str(error)
-            }
-
-        estado = self.registro._cache_disponibilidad[
-         identificador
-    ]
-
-        estados[identificador] = estado
-
-        disponibles += int(
-        bool(
-            estado.get("disponible")
-        )
-    )
+        disponibles = len(procesos)
         resumen = ctk.CTkFrame(self, fg_color="transparent")
         resumen.pack(fill="x", padx=22, pady=(0, 10))
         for col in range(3):
@@ -147,7 +116,7 @@ class PaginaProcesos(ctk.CTkScrollableFrame):
 
         icono = "▤" if meta.get("id") != "inversiones" else "▥"
         ctk.CTkLabel(
-            superior,
+            encabezado,
             text=icono,
             width=58,
             height=58,
@@ -160,7 +129,7 @@ class PaginaProcesos(ctk.CTkScrollableFrame):
         titulo_estado = ctk.CTkFrame(encabezado, fg_color="transparent")
         titulo_estado.pack(side="left", fill="x", expand=True)
 
-        info = ctk.CTkFrame(superior, fg_color="transparent")
+        info = ctk.CTkFrame(encabezado, fg_color="transparent")
         info.pack(side="left", fill="x", expand=True)
         ctk.CTkLabel(
             info,

@@ -50,9 +50,15 @@ class VentanaPrincipal(ctk.CTk):
         self.en_ejecucion = False
         self.ultimo_resultado = None
         self.pagina_actual = "inicio"
-        self.pagina_monitoreo_cache = None
+
+        # Caché de páginas
+        self.paginas_cache = {}
+
         self.historial = HistorialEjecuciones(
-            self.preferencias.obtener("historial", r"C:\Proyectos\pruebas\Historial_AP")
+        self.preferencias.obtener(
+        "historial",
+             r"C:\Proyectos\pruebas\Historial_AP"
+            )
         )
         self.ejecucion_historial_actual = None
 
@@ -133,35 +139,100 @@ class VentanaPrincipal(ctk.CTk):
             self._mostrar_configuracion()
 
     def _limpiar_panel(self):
-        for elemento in self.contenedor_paginas.winfo_children():
+        import time
+
+        inicio = time.perf_counter()
+
+        hijos = self.contenedor_paginas.winfo_children()
+
+        print(f"WIDGETS A BORRAR: {len(hijos)}")
+
+        for elemento in hijos:
             elemento.destroy()
+
+        print(
+        f"DESTRUIR WIDGETS: "
+        f"{time.perf_counter() - inicio:.2f} segundos"
+          )
+
         self.campos = {}
+        
+    def _ocultar_paginas(self):
+     for pagina in self.paginas_cache.values():
+        try:
+            pagina.pack_forget()
+        except Exception:
+            pass    
 
     def _mostrar_inicio(self):
-        self._limpiar_panel()
-        dashboard = DashboardPage(self.contenedor_paginas, self.registro, self._abrir_proyecto_desde_catalogo)
-        dashboard.pack(fill="both", expand=True)
+
+        self._ocultar_paginas()
+
+        if "inicio" not in self.paginas_cache:
+
+            self.paginas_cache["inicio"] = DashboardPage(
+            self.contenedor_paginas,
+            self.registro,
+            self._abrir_proyecto_desde_catalogo
+        )
+
+        self.paginas_cache["inicio"].pack(
+             fill="both",
+             expand=True
+        )
 
     def _mostrar_procesos(self):
-        self._limpiar_panel()
-        pagina = PaginaProcesos(self.contenedor_paginas, self.registro, self._abrir_proyecto_desde_catalogo)
-        pagina.pack(fill="both", expand=True)
+
+        self._ocultar_paginas()
+
+        if "procesos" not in self.paginas_cache:
+
+            self.paginas_cache["procesos"] = PaginaProcesos(
+            self.contenedor_paginas,
+            self.registro,
+            self._abrir_proyecto_desde_catalogo
+        )
+
+        self.paginas_cache["procesos"].pack(
+        fill="both",
+        expand=True
+    )
 
     def _mostrar_monitoreo(self):
-        self._limpiar_panel()
-        pagina = PaginaMonitoreo(self.contenedor_paginas, self.historial)
-        pagina.pack(fill="both", expand=True)
+
+        self._ocultar_paginas()
+
+        if "monitoreo" not in self.paginas_cache:
+
+            self.paginas_cache["monitoreo"] = PaginaMonitoreo(
+            self.contenedor_paginas,
+            self.historial
+        )
+
+        self.paginas_cache["monitoreo"].pack(
+        fill="both",
+        expand=True
+    )
+
 
     def _mostrar_configuracion(self):
-        self._limpiar_panel()
-        pagina = PaginaConfiguracion(
+
+        self._ocultar_paginas()
+
+        if "configuracion" not in self.paginas_cache:
+
+            self.paginas_cache["configuracion"] = PaginaConfiguracion(
             self.contenedor_paginas,
             self.preferencias,
             self.configuracion.get("version", "0.5.0"),
             len(self.registro.listar()),
             on_guardar=self._aplicar_preferencias_en_ejecucion,
         )
-        pagina.pack(fill="both", expand=True)
+
+        self.paginas_cache["configuracion"].pack(
+        fill="both",
+        expand=True
+    )
 
     def _aplicar_preferencias_en_ejecucion(self, datos):
         if self.en_ejecucion:
